@@ -1,0 +1,26 @@
+# Not part of the website
+22-north-veo-kit/
+versions/
+.claude/
+.playwright-mcp/
+
+# Images from earlier designs that the current site does not use
+assets/couple.jpg
+assets/event-engagement.jpg
+assets/event-reception.jpg
+assets/event-wedding.jpg
+assets/finale.jpg
+assets/frame-bg.jpg
+assets/gold-frame.webp
+assets/gopuram-photo.webp
+assets/gopuram.webp
+assets/paper-couple.webp
+assets/sky.jpg
+assets/story-bg.jpg
+assets/trees.webp
+assets/wall.jpg
+
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store

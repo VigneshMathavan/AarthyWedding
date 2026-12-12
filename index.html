@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" class="locked">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bharanidharan &amp; Aarthy | திருமண அழைப்பிதழ்</title>
+<meta name="description" content="Bharanidharan and Aarthy invite you to their wedding on 11 and 12 February 2027 at Mohana Arangham, Kelambakkam, Chennai.">
+<meta property="og:title" content="Bharanidharan &amp; Aarthy | Wedding Invitation">
+<meta property="og:description" content="11 and 12 February 2027 · Mohana Arangham, Kelambakkam, Chennai">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0e3b37">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Noto+Serif+Tamil:wght@400;600&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=49">
+
+<!-- ============================================================
+     EDIT THESE DETAILS. Anything left empty is simply not shown.
+     ============================================================ -->
+<script>
+document.documentElement.classList.add("js");
+window.WEDDING = {
+  // Parents' names for the family section, e.g. "Mrs. Lakshmi & Mr. Raman".
+  groomParents: "",
+  brideParents: "",
+
+  // The line under the pillaiyar suzhi at the top of the invitation.
+  blessingLine: "ஸ்ரீ விநாயகர் துணை",
+
+  // Google Maps link for the directions button. Replace with the exact pin's share link if you have one.
+  mapsUrl: "https://www.google.com/maps/search/?api=1&query=Mohana+Mahal+Kelambakkam+Chennai",
+
+  // Background music. Drop an mp3 here and the music button appears by itself.
+  music: "assets/music.mp3",
+
+  // The couple's B&A monogram as a PNG with a transparent background. Shown in gold once the file exists.
+  monogram: "assets/monogram.png"
+};
+</script>
+</head>
+<body>
+
+<!-- Opening: the invitation letter, drawn in 3D (opening3d.js); the guest taps to open it -->
+<div class="splash" id="splash">
+  <canvas class="stage" id="stage" aria-hidden="true"></canvas>
+  <button class="opening" id="open" type="button" aria-label="Open the invitation">
+    <span class="who-wrap">
+      <span class="who">You are invited to the wedding of</span>
+      <span class="who-names">Bharanidharan &amp; Aarthy</span>
+    </span>
+    <span class="tap">Tap to open the invitation</span>
+  </button>
+  <i class="bar top"></i>
+  <i class="bar bot"><button class="skip" id="skip-open" type="button">Skip</button></i>
+</div>
+
+<div class="petals" id="petals" aria-hidden="true"></div>
+
+<button class="music" id="music" type="button" hidden aria-label="Pause music" aria-pressed="true">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.5a2.5 2.5 0 1 1-2.5-2.5c.6 0 1.1.2 1.5.5V5.8l11-2.3v12a2.5 2.5 0 1 1-2.5-2.5c.6 0 1.1.2 1.5.5V7.4l-9 1.9z"/></svg>
+</button>
+
+<main>
+
+<!-- The invitation card -->
+<section class="hero" id="top">
+  <div class="portal" id="portal">
+    <p class="suzhi" lang="ta" title="Pillaiyar suzhi">உ</p>
+    <p class="blessing" id="blessing-line" lang="ta">ஸ்ரீ விநாயகர் துணை</p>
+    <div class="mono-slot" hidden><span class="mono" data-mono></span></div>
+    <p class="kicker" lang="ta">திருமண அழைப்பிதழ்</p>
+    <p class="bless">With the blessings of our families, we invite you to the wedding of</p>
+    <h1 class="names">
+      <span class="n">Bharanidharan<span class="ta" lang="ta">பரணிதரன்</span></span>
+      <span class="amp" aria-label="and">&amp;</span>
+      <span class="n">Aarthy<span class="ta" lang="ta">ஆர்த்தி</span></span>
+    </h1>
+    <div class="date-band" aria-label="Friday, 12 February 2027">
+      <span class="side">Friday</span>
+      <span class="day">12<small>February</small></span>
+      <span class="side">2027</span>
+    </div>
+    <p class="hero-place">Mohana Arangham, Kelambakkam, Chennai</p>
+  </div>
+  <a class="scroll-cue" href="#invitation">Read the invitation</a>
+</section>
+
+<!-- Two families -->
+<section class="invite" id="invitation">
+  <div class="wrap invite-grid">
+    <figure class="couple-photo reveal">
+      <div class="photo-in"><img src="assets/couple-hands.jpg" alt="The bride and groom holding hands" loading="lazy" width="720" height="900"></div>
+    </figure>
+    <div class="invite-text reveal">
+      <p class="ta-head" lang="ta">இரு குடும்பங்கள், ஒரு கொண்டாட்டம்</p>
+      <h2 class="title">Two families, one celebration</h2>
+      <p class="lead">Together with joy in our hearts, we request the pleasure of your company and your blessings as our children begin a new chapter of life together.</p>
+    </div>
+  </div>
+  <div class="wrap families">
+    <div class="fam reveal">
+      <p class="role">The groom</p>
+      <p class="who-name">Bharanidharan</p>
+      <p class="who-ta" lang="ta">பரணிதரன்</p>
+      <p class="of" data-of="groom" hidden>Son of</p>
+      <p class="parents" id="groom-parents" hidden></p>
+    </div>
+    <p class="knot" aria-hidden="true">&amp;</p>
+    <div class="fam reveal">
+      <p class="role">The bride</p>
+      <p class="who-name">Aarthy</p>
+      <p class="who-ta" lang="ta">ஆர்த்தி</p>
+      <p class="of" data-of="bride" hidden>Daughter of</p>
+      <p class="parents" id="bride-parents" hidden></p>
+    </div>
+  </div>
+</section>
+
+<!-- Programme of the two days -->
+<section class="programme" id="programme">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="ta-head" lang="ta">நிகழ்ச்சிகள்</p>
+      <h2 class="title">The celebrations</h2>
+    </header>
+    <ol class="days">
+      <li class="day reveal">
+        <p class="day-date"><span class="num">11</span><span class="mon">February</span><span class="wd">Thursday</span></p>
+        <ul class="evs">
+          <li class="ev">
+            <p class="ev-time">4:00 PM</p>
+            <h3>Engagement</h3>
+            <p class="ev-ta" lang="ta">நிச்சயதார்த்தம்</p>
+            <p class="desc">Rings, blessings and the promise that joins our two families</p>
+          </li>
+          <li class="ev">
+            <p class="ev-time">6:30 PM onwards</p>
+            <h3>Reception</h3>
+            <p class="ev-ta" lang="ta">வரவேற்பு</p>
+            <p class="desc">An evening of music, dinner and celebration with the couple</p>
+          </li>
+        </ul>
+      </li>
+      <li class="day day-main reveal">
+        <p class="day-date"><span class="num">12</span><span class="mon">February</span><span class="wd">Friday</span></p>
+        <ul class="evs">
+          <li class="ev">
+            <p class="ev-time">5:00 AM to 6:30 AM</p>
+            <h3>Muhurtham</h3>
+            <p class="ev-ta" lang="ta">சுப முகூர்த்தம்</p>
+            <p class="desc">The sacred wedding ceremony at dawn, when the thali is tied</p>
+          </li>
+        </ul>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- Venue -->
+<section class="venue" id="venue">
+  <div class="wrap venue-grid">
+    <div class="venue-info reveal">
+      <p class="ta-head" lang="ta">திருமண மண்டபம்</p>
+      <h2 class="title">Mohana Arangham</h2>
+      <p class="vaddr">3rd Floor, Mohana Mahal<br>Kelambakkam, Chennai</p>
+      <p class="vdates">Thursday 11 and Friday 12 February 2027</p>
+      <div class="actions">
+        <a class="btn gold" data-maps target="_blank" rel="noopener">Get directions</a>
+        <button class="btn line" id="ics" type="button">Add all three to your calendar</button>
+      </div>
+      <p class="ics-msg" id="ics-msg" role="status"></p>
+    </div>
+    <div class="map reveal">
+      <p class="map-state" id="map-state">Loading the map</p>
+      <iframe id="map" title="Map of Mohana Mahal, Kelambakkam" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+        src="https://www.google.com/maps?q=Mohana+Mahal,+Kelambakkam,+Chennai&amp;z=15&amp;output=embed"></iframe>
+    </div>
+  </div>
+</section>
+
+<!-- Countdown -->
+<section class="count" id="count">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <p class="ta-head" lang="ta">நாள் நெருங்குகிறது</p>
+      <h2 class="title">Counting the moments</h2>
+    </header>
+    <div class="countdown reveal" id="countdown" role="timer" aria-live="off">
+      <div class="unit"><span class="ring-num"><svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="47"/><circle class="prog" cx="50" cy="50" r="47" pathLength="100"/></svg><b id="cd-d">00</b></span><span class="lbl">Days</span></div>
+      <div class="unit"><span class="ring-num"><svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="47"/><circle class="prog" cx="50" cy="50" r="47" pathLength="100"/></svg><b id="cd-h">00</b></span><span class="lbl">Hours</span></div>
+      <div class="unit"><span class="ring-num"><svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="47"/><circle class="prog" cx="50" cy="50" r="47" pathLength="100"/></svg><b id="cd-m">00</b></span><span class="lbl">Minutes</span></div>
+      <div class="unit"><span class="ring-num"><svg class="arc" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="47"/><circle class="prog" cx="50" cy="50" r="47" pathLength="100"/></svg><b id="cd-s">00</b></span><span class="lbl">Seconds</span></div>
+    </div>
+    <p class="cd-note" id="cd-note">until the Engagement at 4:00 PM</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="mono-slot foot-mono" hidden><span class="mono" data-mono></span></div>
+  <p class="ta-close reveal" lang="ta">தங்கள் வருகையை அன்புடன் எதிர்பார்க்கிறோம்</p>
+  <p class="en-close reveal">We look forward to celebrating with you</p>
+  <p class="sig reveal">Bharanidharan &amp; Aarthy</p>
+  <p class="small">11 and 12 February 2027 · Mohana Arangham, Chennai</p>
+</footer>
+
+<script src="script.js?v=49"></script>
+<!-- The 3D opening. Three.js is served from this site (assets/vendor), so it does not depend on another server. -->
+<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js"}}</script>
+<script type="module" src="opening3d.js?v=49" onerror="window.__opening3d=null;window.dispatchEvent(new CustomEvent('opening3d',{detail:null}))"></script>
+</body>
+</html>
