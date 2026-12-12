@@ -35,15 +35,15 @@ async function start() {
   if (!canvas || !splash || !portal) return announce(null);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return announce(null);
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  // the void is the page's own emerald, so the hand-off to the page has no colour jump
-  renderer.setClearColor(new THREE.Color(COLOR.emerald), 1);
+  // transparent: the page's own lit velvet shows behind the letter, so the hand-off to the page has no colour jump
+  renderer.setClearColor(0x000000, 0);
 
-  const [, mono] = await Promise.all([fontsReady(), loadImage((window.WEDDING || {}).monogram)]);
+  const [, mono, templeImg] = await Promise.all([fontsReady(), loadImage((window.WEDDING || {}).monogram), loadImage('assets/temple.png')]);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -54,14 +54,24 @@ async function start() {
   /* ───────── Measurements (scene units) ───────── */
   const cardAspect = (portal.offsetWidth / portal.offsetHeight) || 0.6;
   const CW = 1.9, CH = CW / cardAspect;     // the card has the page card's exact proportions
-  const EW = CW + .3, EH = CH + .14;        // a tall envelope that holds the whole card
-  const FD = EW * .5;                       // flap depth
+  // a classic invitation envelope, only a little taller than it is wide; the tall card sits inside it a size
+  // smaller and grows to full size as it comes out towards the camera
+  const EW = CW + .5, EH = EW * 1.12;
+  const CARD_S0 = Math.min((EH - .22) / CH, (EW - .24) / CW);
+  const FD = EW * .42;                      // flap depth
   const VD = FD - .16;                      // the pocket's V cut, always hidden under the closed flap
 
   /* ───────── Materials ───────── */
   const goldFoil = new THREE.MeshPhysicalMaterial({ color: '#d2a75b', metalness: 1, roughness: .3, clearcoat: .4, clearcoatRoughness: .2, side: THREE.DoubleSide });
-  const paperTex = tex(drawPaper(), [1 / EW, 1 / EH], [.5, 0]);
-  const paper = new THREE.MeshPhysicalMaterial({ map: paperTex, roughness: .78, sheen: .35, sheenColor: new THREE.Color('#fff3d6'), sheenRoughness: .6 });
+  // the pocket's face: colour, a roughness/metal map (so the gold foil is real metal in the light) and a raised emboss
+  const face = drawPaper();
+  const pocketMap = (c, srgb) => tex(c, [1 / EW, 1 / EH], [.5, 0], srgb);
+  const faceRM = pocketMap(face.rm, false);
+  const paper = new THREE.MeshPhysicalMaterial({
+    map: pocketMap(face.color, true), roughnessMap: faceRM, metalnessMap: faceRM, roughness: 1, metalness: 1,
+    bumpMap: pocketMap(face.bump, false), bumpScale: .6,
+    sheen: .35, sheenColor: new THREE.Color('#fff3d6'), sheenRoughness: .6
+  });
 
   /* ───────── The envelope ───────── */
   const pack = new THREE.Group();          // envelope + card: rises into frame on arrival
@@ -114,9 +124,9 @@ async function start() {
     map: tex(sealTop.color), bumpMap: tex(sealTop.bump, null, null, false), bumpScale: 6,
     roughness: .38, clearcoat: .75, clearcoatRoughness: .22
   });
-  const seal = new THREE.Mesh(new THREE.CylinderGeometry(.21, .225, .05, 72), [wax, waxFace, wax]);
+  const seal = new THREE.Mesh(new THREE.CylinderGeometry(.25, .265, .055, 72), [wax, waxFace, wax]);
   seal.rotation.x = Math.PI / 2;
-  seal.position.set(0, -FD + .27, .03);
+  seal.position.set(0, -FD + .3, .03);
   flap.add(seal);
 
   /* ───────── The card (the letter) ───────── */
@@ -137,6 +147,7 @@ async function start() {
   card.add(cardLit, cardFlat);
   const CARD_Y0 = .07, CARD_Z0 = .015;
   card.position.set(0, CARD_Y0, CARD_Z0);
+  card.scale.setScalar(CARD_S0);
   pack.add(card);
 
   /* ───────── Gold dust lifted by the card as it comes out ───────── */
@@ -234,6 +245,7 @@ async function start() {
       const e1 = easeInOut(seg(u, 1, 2.6)), e2 = easeInOut(seg(u, 2.4, OPEN_LEN));
       card.position.y = CARD_Y0 + (o.yMid - CARD_Y0) * e1 + (o.yEnd - o.yMid) * e2;
       card.position.z = lerp(CARD_Z0, o.zEnd, e2);
+      card.scale.setScalar(lerp(CARD_S0, 1, easeInOut(seg(u, 1.6, OPEN_LEN - 1.1))));
       env.position.y = -(EH + 3) * Math.pow(e2, 1.4);
       env.position.z = -1.4 * e2;
       env.rotation.x = .3 * e2;
@@ -276,7 +288,7 @@ async function start() {
         const camEnd = new THREE.Vector3(-(cx - w / 2) * perPx, cardCenterY + (cy - h / 2) * perPx, zEnd + dist);
         dustPos.set(dustHome);
         task = {
-          start: performance.now(), resolve, yMid: CARD_Y0 + CH * .5, yEnd, zEnd,
+          start: performance.now(), resolve, yMid: CARD_Y0 + EH * .62, yEnd, zEnd,
           py0: pack.position.y, pr0: pack.rotation.x, k0: key.intensity, r0: rim.intensity,
           cam0: camera.position.clone(), camEnd,
           look0: lookAt.clone(), look1: new THREE.Vector3(camEnd.x, camEnd.y, zEnd), look: new THREE.Vector3()
@@ -311,17 +323,47 @@ async function start() {
     return t;
   }
 
-  // The pocket: cream paper with a fine gold-foil rule along the V and the edges.
+  // The pocket: cream paper with fine gold-foil rules, and the couple's temple below the flap.
+  // Drawn three times from one recipe: colour, roughness (G) + metalness (B), and emboss height.
   function drawPaper() {
     const k = 400, w = Math.round(EW * k), h = Math.round(EH * k);
-    const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const g = c.getContext('2d');
-    g.fillStyle = COLOR.cream; g.fillRect(0, 0, w, h);
     const X = x => (x + EW / 2) * k, Y = y => (EH - y) * k;
-    g.strokeStyle = COLOR.foil; g.lineJoin = 'round';
-    g.lineWidth = 5; g.beginPath(); g.moveTo(X(-EW / 2), Y(EH - .012)); g.lineTo(X(0), Y(EH - VD - .012)); g.lineTo(X(EW / 2), Y(EH - .012)); g.stroke();
-    g.lineWidth = 2; g.strokeRect(.07 * k, .07 * k, w - .14 * k, h - .14 * k);
-    return c;
+    const PAL = {
+      color: { paper: COLOR.cream, foil: '#d2a75b' },
+      rm:    { paper: 'rgb(0,199,0)', foil: 'rgb(0,72,255)' },
+      bump:  { paper: '#000', foil: '#fff' }
+    };
+    const make = mode => {
+      const p = PAL[mode];
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = c.getContext('2d');
+      g.fillStyle = p.paper; g.fillRect(0, 0, w, h);
+      g.strokeStyle = p.foil; g.lineJoin = 'round'; g.lineCap = 'round';
+      g.lineWidth = 5; g.beginPath(); g.moveTo(X(-EW / 2), Y(EH - .012)); g.lineTo(X(0), Y(EH - VD - .012)); g.lineTo(X(EW / 2), Y(EH - .012)); g.stroke();
+      g.lineWidth = 2; g.strokeRect(.07 * k, .07 * k, w - .14 * k, h - .14 * k);
+      temple(g, p.foil);
+      return c;
+    };
+    return { color: make('color'), rm: make('rm'), bump: make('bump') };
+
+    // The couple's temple sketch (gopuram, mandapam and kodimaram), stamped in gold foil below the flap.
+    // It is real metal in the 3D light and pressed slightly into the paper, like foil-stamped stationery.
+    function temple(g, foil) {
+      if (!templeImg) return;
+      // as large as the space between the inner rule and the seal allows, centred in it
+      const lo = .12, hi = EH - FD - .02, maxW = EW - .2, maxH = hi - lo;
+      const ar = templeImg.naturalWidth / templeImg.naturalHeight;
+      let tw = maxW, th = tw / ar;
+      if (th > maxH) { th = maxH; tw = th * ar; }
+      const bottom = lo + (maxH - th) * .42;
+      const pw = Math.round(tw * k), ph = Math.round(th * k);
+      const t = Object.assign(document.createElement('canvas'), { width: pw, height: ph });
+      const tg = t.getContext('2d');
+      tg.drawImage(templeImg, 0, 0, pw, ph);
+      tg.globalCompositeOperation = 'source-in';      // keep the drawing's lines, in the foil colour
+      tg.fillStyle = foil; tg.fillRect(0, 0, pw, ph);
+      g.drawImage(t, X(-tw / 2), Y(bottom + th));
+    }
   }
 
   // The flap's outside: cream, with a gold-foil rule just inside its edge.
@@ -348,7 +390,7 @@ async function start() {
       g.strokeStyle = ink; g.lineWidth = 10; g.beginPath(); g.arc(s / 2, s / 2, s * .4, 0, Math.PI * 2); g.stroke();
       if (img) {
         const t = Object.assign(document.createElement('canvas'), { width: s, height: s }), tg = t.getContext('2d');
-        const m = s * .56, r = Math.min(m / img.width, m / img.height);
+        const m = s * .62, r = Math.min(m / img.width, m / img.height);
         tg.drawImage(img, (s - img.width * r) / 2, (s - img.height * r) / 2, img.width * r, img.height * r);
         tg.globalCompositeOperation = 'source-in'; tg.fillStyle = ink; tg.fillRect(0, 0, s, s);
         g.drawImage(t, 0, 0);

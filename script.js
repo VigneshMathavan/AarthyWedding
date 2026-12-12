@@ -258,6 +258,7 @@
     const root = document.documentElement.style;
     const blocks = $$('.reveal');
     const heroEl = $('#top');
+    const lamps = $$('.hero,.venue,.foot');
     let queued = false;
     const update = () => {
       queued = false;
@@ -265,6 +266,13 @@
       // read everything first, then write, so the browser lays out once per frame
       const rects = blocks.map(b => b.getBoundingClientRect());
       const hr = heroEl.getBoundingClientRect();
+      const lr = lamps.map(l => l.getBoundingClientRect());
+      // each lamp drifts against the scroll, so the light sits behind the surface rather than on it
+      lr.forEach((r, i) => {
+        if (r.bottom < 0 || r.top > vh) return;
+        const s = ((r.top + r.height / 2) - vh / 2) / vh;
+        lamps[i].style.setProperty('--s', Math.max(-1, Math.min(1, s)).toFixed(3));
+      });
       rects.forEach((r, i) => {
         if (r.bottom < -vh * .5 || r.top > vh * 1.5) return;
         const c = ((r.top + r.height / 2) - vh / 2) / (vh / 2);       // -1 top edge, 0 middle, 1 bottom edge

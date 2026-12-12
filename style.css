@@ -292,6 +292,54 @@ button{font:inherit;color:inherit;cursor:pointer}
   .map,.map iframe{min-height:380px}
 }
 
+/* ═════════ Light and layers, not decoration ═════════
+   Why: flat fills read as bland, and pictures or patterns are ruled out. Richness comes from light and stacking:
+   - emerald is lit like velvet under one warm lamp: a lighter crown, a deeper floor, and a soft gold pool
+     behind the focal object (the card, the map, the monogram) that drifts a little with scroll, so it reads as depth;
+   - ivory and sand are lit like heavy paper: brightest at the top, warm shade toward the lower corners;
+   - each section is a sheet laid over the one before, with an arched top edge (the card's arch, repeated as
+     the identity motif) and a soft shadow where it overlaps. */
+:root{
+  --arch:40px;
+  --velvet:
+    radial-gradient(ellipse 130% 60% at 50% -12%,rgba(38,108,98,.38),rgba(38,108,98,0) 64%),
+    radial-gradient(ellipse 150% 70% at 50% 118%,rgba(3,18,17,.8),rgba(3,18,17,0) 66%),
+    linear-gradient(180deg,#0f413c,#0d3935 60%,#0a2f2c);
+  --paper-light:
+    radial-gradient(ellipse 90% 50% at 50% 0%,rgba(255,254,250,.95),rgba(255,254,250,0) 72%),
+    radial-gradient(ellipse 65% 55% at 0% 100%,rgba(190,158,108,.2),rgba(190,158,108,0) 72%),
+    radial-gradient(ellipse 65% 55% at 100% 100%,rgba(190,158,108,.2),rgba(190,158,108,0) 72%);
+}
+.hero,.venue,.foot{background:var(--velvet);isolation:isolate;overflow:clip}
+.invite,.count{background:var(--paper-light),var(--ivory)}
+.programme{background:var(--paper-light),var(--sand)}
+.splash{background:var(--velvet)}
+/* the lamp: one warm pool of light behind each emerald section's focal object */
+.hero::before,.venue::before,.foot::before,.splash::before{
+  content:"";position:absolute;z-index:-1;left:var(--lx,50%);top:var(--ly,45%);width:min(150vw,1100px);aspect-ratio:1.3;pointer-events:none;
+  translate:-50% calc(-50% + var(--s,0) * -70px);
+  background:radial-gradient(closest-side,rgba(232,196,128,.15),rgba(232,196,128,.05) 55%,rgba(232,196,128,0));
+}
+.splash::before{z-index:0}
+.venue{--ly:72%}
+.foot{--ly:26%}
+/* sheets: each section overlaps the one above with an arched edge and a soft cast shadow */
+.invite,.programme,.venue,.count,.foot{position:relative;margin-top:calc(var(--arch) * -1);border-radius:50% 50% 0 0 / var(--arch) var(--arch) 0 0;box-shadow:0 -16px 34px -20px rgba(3,18,17,.5)}
+.hero{padding-bottom:calc(88px + var(--arch))}
+.scroll-cue{bottom:calc(20px + var(--arch))}
+.invite{padding-top:calc(84px + var(--arch))}
+.programme,.venue,.count{padding-top:calc(88px + var(--arch))}
+.foot{padding-top:calc(96px + var(--arch))}
+/* the muhurtham panel catches the same light from its top left corner */
+.day-main{background:radial-gradient(ellipse 90% 80% at 15% 0%,rgba(38,108,98,.4),rgba(38,108,98,0) 70%),var(--emerald)}
+@media (min-width:760px){
+  :root{--arch:72px}
+  .invite,.programme,.venue,.count{padding-top:calc(120px + var(--arch))}
+}
+@media (min-width:900px){
+  .venue{--lx:72%;--ly:55%}
+}
+
 /* ═════════ The page in 3D ═════════
    Why: the couple asked for the whole site to feel three-dimensional, without background pictures.
    So the content itself has depth, built with CSS 3D (crisp text, light on phones):
