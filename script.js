@@ -94,7 +94,7 @@
 
   /* ───────── Music: the button appears only when a track actually plays ───────── */
   const audio = new Audio();
-  // The track itself is mastered quiet (about 15 dB under a normal song, with a soft fade at each end), so it plays at
+  // The track itself is mastered quiet (about 25 dB under a normal song, with a soft fade at each end), so it plays at
   // full volume here: an iPhone ignores audio.volume, and this way every phone hears the same gentle level.
   audio.loop = true; audio.preload = 'none'; audio.volume = 1;
   const musicBtn = $('#music');

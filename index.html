@@ -23,7 +23,7 @@
 <!-- The two faces the first screen needs are fetched straight away; the fonts live with the site (assets/fonts) -->
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/playfair-display-latin.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/playfair-display-italic-latin.woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=80">
+<link rel="stylesheet" href="style.css?v=81">
 
 <!-- ============================================================
      EDIT THESE DETAILS. Anything left empty is simply not shown.
@@ -41,7 +41,7 @@ window.WEDDING = {
   mapPin: "12.7785691,80.2160948",
 
   // Background music. Drop an mp3 here and the music button appears by itself.
-  music: "assets/music.mp3",
+  music: "assets/music.mp3?v=2",
 
   // The couple's B&A monogram as a PNG with a transparent background. Shown in gold once the file exists.
   monogram: "assets/monogram.png",
@@ -254,10 +254,10 @@ window.WEDDING = {
   <p class="credit reveal">Website by <a href="https://apexdigitalsystems.pro/" target="_blank" rel="noopener">Apex Digital Systems</a></p>
 </footer>
 
-<script src="silk.js?v=80"></script>
-<script src="script.js?v=80"></script>
+<script src="silk.js?v=81"></script>
+<script src="script.js?v=81"></script>
 <!-- The 3D opening. Three.js is served from this site (assets/vendor), so it does not depend on another server. -->
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js"}}</script>
-<script type="module" src="opening3d.js?v=80" onerror="window.__opening3d=null;window.dispatchEvent(new CustomEvent('opening3d',{detail:null}))"></script>
+<script type="module" src="opening3d.js?v=81" onerror="window.__opening3d=null;window.dispatchEvent(new CustomEvent('opening3d',{detail:null}))"></script>
 </body>
 </html>
