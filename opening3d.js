@@ -1,8 +1,9 @@
 /* The opening, drawn in real 3D with Three.js: the invitation letter.
-   A tall ivory envelope with gold-foil trim and a gold-foil lining, closed with a red wax seal.
-   On open, the flap lifts (the seal rides on it, whole), the card slides up out of the pocket, the envelope falls
-   away below, and the camera rises with the card until it covers the page's invitation card pixel for pixel,
-   so the page takes over with no visible cut.
+   An ivory envelope with gold-foil trim, lined in arakku-red silk with a zari edge, closed with a red wax seal.
+   It arrives turning in from one side and a light crosses the foil once; then it waits, still, for the tap.
+   On open, the flap lifts (the seal rides on it, whole) and shows the silk, the card slides up out of the pocket
+   already printed with the monogram and the names, the envelope falls away below, and the camera rises with the
+   card until it covers the page's invitation card pixel for pixel, so the page takes over with no visible cut.
 
    This file announces itself (window event "opening3d") when the scene is ready. If WebGL is missing or anything
    fails, it announces null and script.js simply fades to the card. */
@@ -15,7 +16,7 @@ const announce = api => {
   window.dispatchEvent(new CustomEvent('opening3d', { detail: api }));
 };
 
-const COLOR = { emerald: '#0e3b37', paper: '#fffdf8', line: '#e4d7bd', cream: '#e6d6b4', foil: '#b8913f' };
+const COLOR = { paper: '#fffdf8', line: '#e4d7bd', cream: '#e6d6b4', foil: '#b8913f' };
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 const easeInOut = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp01 = v => Math.min(1, Math.max(0, v));
@@ -43,7 +44,9 @@ async function start() {
   // transparent: the page's own lit velvet shows behind the letter, so the hand-off to the page has no colour jump
   renderer.setClearColor(0x000000, 0);
 
-  const [, mono, templeImg] = await Promise.all([fontsReady(), loadImage((window.WEDDING || {}).monogram), loadImage('assets/temple.png')]);
+  const [, mono, templeImg, vgImg] = await Promise.all([fontsReady(), loadImage((window.WEDDING || {}).monogram), loadImage('assets/temple.png'), loadImage('assets/vinayagar.png')]);
+  // the scene is lit to sit on the page's own deep colour, whatever that is
+  const css = getComputedStyle(document.documentElement), NIGHT_SH = css.getPropertyValue('--night-sh').trim() || '1,9,6', NIGHT_DEEP = css.getPropertyValue('--night-deep').trim() || '#03140e';
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -52,17 +55,15 @@ async function start() {
   const anis = renderer.capabilities.getMaxAnisotropy();
 
   /* ───────── Measurements (scene units) ───────── */
-  const cardAspect = (portal.offsetWidth / portal.offsetHeight) || 0.6;
-  const CW = 1.9, CH = CW / cardAspect;     // the card has the page card's exact proportions
+  const CW = 1.9;                           // the card's width; its height follows the page card (see buildCard)
   // a classic invitation envelope, only a little taller than it is wide; the tall card sits inside it a size
   // smaller and grows to full size as it comes out towards the camera
   const EW = CW + .5, EH = EW * 1.12;
-  const CARD_S0 = Math.min((EH - .22) / CH, (EW - .24) / CW);
+  let CH = 0, CARD_S0 = 1;
   const FD = EW * .42;                      // flap depth
   const VD = FD - .16;                      // the pocket's V cut, always hidden under the closed flap
 
   /* ───────── Materials ───────── */
-  const goldFoil = new THREE.MeshPhysicalMaterial({ color: '#d2a75b', metalness: 1, roughness: .3, clearcoat: .4, clearcoatRoughness: .2, side: THREE.DoubleSide });
   // the pocket's face: colour, a roughness/metal map (so the gold foil is real metal in the light) and a raised emboss
   const face = drawPaper();
   const pocketMap = (c, srgb) => tex(c, [1 / EW, 1 / EH], [.5, 0], srgb);
@@ -78,13 +79,18 @@ async function start() {
   const env = new THREE.Group();           // envelope only: falls away when the card comes out
   pack.add(env); scene.add(pack);
 
-  // inside of the back panel: gold-foil lining, seen when the flap lifts
-  // a soft shadow under the envelope so it lifts off the emerald
+  // a soft shadow under the envelope so it lifts off the silk
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(EW * 1.6, EH * 1.35),
-    new THREE.MeshBasicMaterial({ map: tex(radial(256, 'rgba(2,14,13,1)', 'rgba(2,14,13,0)')), transparent: true, opacity: .5, depthWrite: false, toneMapped: false }));
+    new THREE.MeshBasicMaterial({ map: tex(radial(256, `rgba(${NIGHT_SH},1)`, `rgba(${NIGHT_SH},0)`)), transparent: true, opacity: .5, depthWrite: false, toneMapped: false }));
   shadow.position.set(.08, EH / 2 - .18, -.35);
   env.add(shadow);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(EW, EH), goldFoil);
+  // inside of the back panel: the silk lining, seen in the V of the pocket when the flap lifts
+  const silk = drawSilk();
+  const silkLook = { roughness: 1, metalness: 1, bumpScale: .35, sheen: 1, sheenColor: new THREE.Color('#ff9d86'), sheenRoughness: .38 };
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(EW, EH), new THREE.MeshPhysicalMaterial({
+    ...silkLook, map: tex(silk.plain.color), roughnessMap: tex(silk.plain.rm, null, null, false), metalnessMap: tex(silk.plain.rm, null, null, false),
+    bumpMap: tex(silk.plain.bump, null, null, false)
+  }));
   back.position.set(0, EH / 2, 0);
   const backPaper = new THREE.Mesh(new THREE.PlaneGeometry(EW, EH), new THREE.MeshPhysicalMaterial({ color: COLOR.cream, roughness: .8, side: THREE.BackSide }));
   backPaper.position.copy(back.position).add(new THREE.Vector3(0, 0, -.002));
@@ -104,9 +110,18 @@ async function start() {
   flapShape.lineTo(.09, -FD + .07); flapShape.quadraticCurveTo(0, -FD - .01, -.09, -FD + .07);
   flapShape.lineTo(-EW / 2, 0);
   const flapGeo = new THREE.ShapeGeometry(flapShape, 12);
-  const flapTex = tex(drawFlap(), [1 / EW, 1 / FD], [.5, 1]);
-  const flapFront = new THREE.Mesh(flapGeo, new THREE.MeshPhysicalMaterial({ map: flapTex, roughness: .78, sheen: .35, sheenColor: new THREE.Color('#fff3d6'), sheenRoughness: .6 }));
-  const flapLining = new THREE.Mesh(flapGeo, new THREE.MeshPhysicalMaterial({ color: '#d2a75b', metalness: 1, roughness: .3, clearcoat: .4, side: THREE.BackSide }));
+  const flapMap = (c, srgb) => tex(c, [1 / EW, 1 / FD], [.5, 1], srgb);
+  const flapFace = drawFlap(), flapRM = flapMap(flapFace.rm, false);
+  const flapFront = new THREE.Mesh(flapGeo, new THREE.MeshPhysicalMaterial({
+    map: flapMap(flapFace.color, true), roughnessMap: flapRM, metalnessMap: flapRM, roughness: 1, metalness: 1,
+    bumpMap: flapMap(flapFace.bump, false), bumpScale: .6,
+    sheen: .35, sheenColor: new THREE.Color('#fff3d6'), sheenRoughness: .6
+  }));
+  const liningRM = flapMap(silk.flap.rm, false);
+  const flapLining = new THREE.Mesh(flapGeo, new THREE.MeshPhysicalMaterial({
+    ...silkLook, map: flapMap(silk.flap.color, true), roughnessMap: liningRM, metalnessMap: liningRM,
+    bumpMap: flapMap(silk.flap.bump, false), side: THREE.BackSide
+  }));
   const flap = new THREE.Group();
   flap.position.set(0, EH, .045);           // lies flat over the pocket when closed
   const FLAP_CLOSED = 0;
@@ -129,26 +144,39 @@ async function start() {
   seal.position.set(0, -FD + .3, .03);
   flap.add(seal);
 
-  /* ───────── The card (the letter) ───────── */
-  const cardShape = new THREE.Shape();
-  {
-    const r = CW / 2, br = .02, x0 = -CW / 2, x1 = CW / 2, cy = CH - r;
-    cardShape.moveTo(x0, br); cardShape.lineTo(x0, cy); cardShape.absarc(0, cy, r, Math.PI, 0, true);
-    cardShape.lineTo(x1, br); cardShape.quadraticCurveTo(x1, 0, x1 - br, 0);
-    cardShape.lineTo(x0 + br, 0); cardShape.quadraticCurveTo(x0, 0, x0, br);
-  }
-  const cardGeo = new THREE.ShapeGeometry(cardShape, 64);
-  const cardTex = tex(drawCard(portal.offsetWidth, portal.offsetHeight), [1 / CW, 1 / CH], [.5, 0]);
-  const card = new THREE.Group();
-  const cardLit = new THREE.Mesh(cardGeo, new THREE.MeshStandardMaterial({ map: cardTex, roughness: .85 }));
-  // an unlit copy fades in as the camera lands, so the card ends on the page card's exact paper colour
-  const cardFlat = new THREE.Mesh(cardGeo, new THREE.MeshBasicMaterial({ map: cardTex, toneMapped: false, transparent: true, opacity: 0, depthWrite: false }));
-  cardFlat.position.z = .001;
-  card.add(cardLit, cardFlat);
+  /* ───────── The card (the letter) ─────────
+     Built once so the first frame is warm, and again at the tap: by then the page card has its final height
+     (monogram loaded, language chosen), and the print is copied from it word for word. */
   const CARD_Y0 = .07, CARD_Z0 = .015;
+  const card = new THREE.Group();
   card.position.set(0, CARD_Y0, CARD_Z0);
-  card.scale.setScalar(CARD_S0);
   pack.add(card);
+  let cardLit = null, cardFlat = null, printed = false;
+  function buildCard() {
+    const cssW = portal.offsetWidth || 430, cssH = portal.offsetHeight || 720;
+    CH = CW / (cssW / cssH);                // the page card's exact proportions
+    CARD_S0 = Math.min((EH - .22) / CH, (EW - .24) / CW);
+    const shape = new THREE.Shape();
+    const r = CW / 2, br = .02, x0 = -CW / 2, x1 = CW / 2, cy = CH - r;
+    shape.moveTo(x0, br); shape.lineTo(x0, cy); shape.absarc(0, cy, r, Math.PI, 0, true);
+    shape.lineTo(x1, br); shape.quadraticCurveTo(x1, 0, x1 - br, 0);
+    shape.lineTo(x0 + br, 0); shape.quadraticCurveTo(x0, 0, x0, br);
+    const geo = new THREE.ShapeGeometry(shape, 64);
+    const drawn = drawCard(cssW, cssH);
+    printed = drawn.printed;
+    const map = tex(drawn.canvas, [1 / CW, 1 / CH], [.5, 0]);
+    if (cardLit) {
+      card.remove(cardLit, cardFlat);
+      cardLit.geometry.dispose(); cardLit.material.map.dispose(); cardLit.material.dispose(); cardFlat.material.dispose();
+    }
+    cardLit = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: .85 }));
+    // an unlit copy fades in as the camera lands, so the card ends on the page card's exact paper colour
+    cardFlat = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, toneMapped: false, transparent: true, opacity: 0, depthWrite: false }));
+    cardFlat.position.z = .001;
+    card.add(cardLit, cardFlat);
+    card.scale.setScalar(CARD_S0);
+  }
+  buildCard();
 
   /* ───────── Gold dust lifted by the card as it comes out ───────── */
   const N = 140, dustPos = new Float32Array(N * 3), dustVel = new Float32Array(N * 3), dustHome = new Float32Array(N * 3);
@@ -166,10 +194,10 @@ async function start() {
   pack.add(dust);
 
   /* ───────── Light ───────── */
-  scene.add(new THREE.HemisphereLight('#fff1d6', '#06201e', .55));
+  scene.add(new THREE.HemisphereLight('#fff1d6', NIGHT_DEEP, .55));
   const key = new THREE.DirectionalLight('#ffe6bf', 0); key.position.set(-3, 5, 6); scene.add(key);
-  const rim = new THREE.DirectionalLight('#cfe9df', 0); rim.position.set(4, 3, -3); scene.add(rim);
-  const sweep = new THREE.PointLight('#fff2d8', 0, 0, 2); scene.add(sweep);   // one pass across the seal and foil
+  const rim = new THREE.DirectionalLight('#d9efe6', 0); rim.position.set(4, 3, -3); scene.add(rim);
+  const sweep = new THREE.PointLight('#fff2d8', 0, 0, 2); scene.add(sweep);   // one pass across the seal and foil, then it follows the hand
   const KEY = 1.9, RIM = .9;
 
   /* ───────── Camera ───────── */
@@ -181,20 +209,21 @@ async function start() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
-    // the envelope takes a little over half the screen height, clear of the names above
-    const d = Math.max(EH / .56 / (2 * tanHalf()), (EW + .4) / .9 / (2 * tanHalf() * camera.aspect));
+    // the envelope sits in the band between the names above and the "tap to open" line below: a little over
+    // half the screen at most, smaller when the heading is taller (a personal greeting, a short phone)
+    const head = splash.querySelector('.who-wrap'), tap = splash.querySelector('.tap');
+    const top = (head ? head.getBoundingClientRect().bottom : h * .26) + 22, bot = (tap ? tap.getBoundingClientRect().top : h * .9) - 22;
+    const share = Math.min(.56, Math.max(.3, (bot - top) / h));
+    const d = Math.max(EH / share / (2 * tanHalf()), (EW + .4) / .9 / (2 * tanHalf() * camera.aspect));
+    // in that band it keeps closer to the names than to the tap line, so the heading and the letter read as one group.
+    // Looking a little above the envelope's middle is what lowers it on the screen.
+    const envPx = EH * h / (2 * d * tanHalf()), mid = top + envPx / 2 + Math.max(0, bot - top - envPx) * .36;
+    lookAt.y = EH / 2 + (mid - h / 2) * (2 * d * tanHalf() / h);
     rest.set(0, lookAt.y, d);
     from.set(-1.2, lookAt.y + .8, d * 1.5);
   }
   layout();
 
-  /* ───────── Pointer: the scene leans with the guest's hand (only while it moves) ───────── */
-  const lean = { x: 0, y: 0, tx: 0, ty: 0 };
-  addEventListener('pointermove', e => {
-    lean.tx = (e.clientX / innerWidth - .5) * 2;
-    lean.ty = (e.clientY / innerHeight - .5) * 2;
-    kick();
-  }, { passive: true });
   addEventListener('resize', () => { if (mode !== 'open') { layout(); kick(); } });
 
   /* ───────── Timeline ───────── */
@@ -208,30 +237,29 @@ async function start() {
       const t = (now - t0) / 1000;
       const a = easeOut(seg(t, 0, 3));
       pack.position.y = lerp(-1.4, 0, a);
+      // it arrives turning in from one side and comes to rest facing the guest
       pack.rotation.x = lerp(-.45, 0, a);
+      pack.rotation.y = lerp(-.6, 0, a);
       key.intensity = KEY * easeOut(seg(t, .2, 2));
       rim.intensity = RIM * easeOut(seg(t, .4, 2.2));
+      // one light crosses the foil as it settles, then goes out
       const s = seg(t, 1.6, 3.6);
       sweep.position.set(lerp(-3, 3, easeInOut(s)), EH * .62, 1.8);
-      sweep.intensity = 16 * Math.sin(Math.PI * s);
-      lean.x += (lean.tx - lean.x) * Math.min(1, dt * 4);
-      lean.y += (lean.ty - lean.y) * Math.min(1, dt * 4);
+      sweep.intensity = s < 1 ? 16 * Math.sin(Math.PI * s) : 0;
       camera.position.lerpVectors(from, rest, a);
-      camera.position.x += lean.x * .3 * a;
-      camera.position.y += -lean.y * .18 * a;
       camera.lookAt(lookAt);
-      if (t < 3.7) more = true;
-      else { mode = 'idle'; more = Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y) > .002; }
+      if (t < 3.7) more = true; else mode = 'idle';
     }
 
     if (mode === 'open') {
       const o = task, u = (now - o.start) / 1000;
       pack.position.y = lerp(o.py0, 0, seg(u, 0, .5));
       pack.rotation.x = lerp(o.pr0, 0, seg(u, 0, .5));
+      pack.rotation.y = lerp(o.pry0, 0, easeInOut(seg(u, 0, .7)));
       key.intensity = lerp(o.k0, KEY, seg(u, 0, .6));
       rim.intensity = lerp(o.r0, RIM, seg(u, 0, .6));
-      sweep.intensity = 0;
-      // 1. the flap lifts and folds back, showing its gold lining
+      sweep.intensity = lerp(o.sw0, 0, seg(u, 0, .4));
+      // 1. the flap lifts and folds back, showing its silk lining
       flap.rotation.x = lerp(FLAP_CLOSED, THREE.MathUtils.degToRad(-188), easeInOut(seg(u, .1, 1.2)));
       const folded = flap.rotation.x < -Math.PI / 2;
       if (folded !== o.folded) {
@@ -258,7 +286,7 @@ async function start() {
       camera.position.lerpVectors(o.cam0, o.camEnd, c);
       o.look.lerpVectors(o.look0, o.look1, c);
       camera.lookAt(o.look);
-      if (u >= OPEN_LEN) { mode = 'done'; o.resolve(); }
+      if (u >= OPEN_LEN) { mode = 'done'; o.resolve(printed); }
       else more = true;
     }
 
@@ -277,7 +305,9 @@ async function start() {
   announce({
     // rect: where the page's card sits on screen, in CSS pixels
     open(rect) {
-      if (mode === 'open' || mode === 'done') return Promise.resolve();
+      if (mode === 'open' || mode === 'done') return Promise.resolve(false);
+      // the page card has its final size and text now: copy it onto the letter
+      try { buildCard(); } catch (err) { console.warn('The letter could not be printed:', err); }
       return new Promise(resolve => {
         const w = canvas.clientWidth, h = canvas.clientHeight;
         const yEnd = CARD_Y0 + CH * 1.18, zEnd = .9;
@@ -289,7 +319,7 @@ async function start() {
         dustPos.set(dustHome);
         task = {
           start: performance.now(), resolve, yMid: CARD_Y0 + EH * .62, yEnd, zEnd,
-          py0: pack.position.y, pr0: pack.rotation.x, k0: key.intensity, r0: rim.intensity,
+          py0: pack.position.y, pr0: pack.rotation.x, pry0: pack.rotation.y, k0: key.intensity, r0: rim.intensity, sw0: sweep.intensity,
           cam0: camera.position.clone(), camEnd,
           look0: lookAt.clone(), look1: new THREE.Vector3(camEnd.x, camEnd.y, zEnd), look: new THREE.Vector3()
         };
@@ -306,7 +336,7 @@ async function start() {
       mode = 'done';
       scene.traverse(o => {
         if (o.geometry) o.geometry.dispose();
-        const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(x => { x.map?.dispose(); x.bumpMap?.dispose(); x.dispose(); });
+        const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(x => { x.map?.dispose(); x.bumpMap?.dispose(); x.roughnessMap?.dispose(); x.dispose(); });
       });
       pmrem.dispose(); renderer.dispose(); renderer.forceContextLoss();
     }
@@ -367,15 +397,69 @@ async function start() {
   }
 
   // The flap's outside: cream, with a gold-foil rule just inside its edge.
+  // Colour, roughness (G) + metalness (B) and emboss height, like the pocket, so the rule is real foil in the light.
   function drawFlap() {
     const k = 400, w = Math.round(EW * k), h = Math.round(FD * k);
-    const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const g = c.getContext('2d');
-    g.fillStyle = COLOR.cream; g.fillRect(0, 0, w, h);
     const X = x => (x + EW / 2) * k, Y = y => -y * k;    // flap space: y runs 0 (hinge) to -FD (tip)
-    g.strokeStyle = COLOR.foil; g.lineWidth = 4;
-    g.beginPath(); g.moveTo(X(-EW / 2 + .12), Y(-.04)); g.lineTo(X(0), Y(-FD + .1)); g.lineTo(X(EW / 2 - .12), Y(-.04)); g.stroke();
-    return c;
+    const make = (paper, foil) => {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = c.getContext('2d');
+      g.fillStyle = paper; g.fillRect(0, 0, w, h);
+      g.strokeStyle = foil; g.lineWidth = 4; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(X(-EW / 2 + .12), Y(-.04)); g.lineTo(X(0), Y(-FD + .1)); g.lineTo(X(EW / 2 - .12), Y(-.04)); g.stroke();
+      return c;
+    };
+    return { color: make(COLOR.cream, '#d2a75b'), rm: make('rgb(0,199,0)', 'rgb(0,72,255)'), bump: make('#000', '#fff') };
+  }
+
+  // The lining: arakku-red wedding silk. Fine threads catch the light along the weave, and the flap's edge
+  // carries a zari band (one broad gold line between two fine ones), as on the border of a silk saree.
+  // No motif is woven in: the richness is the cloth itself.
+  function drawSilk() {
+    const k = 400;
+    const weave = (g, w, h, mode) => {
+      if (mode === 'color') {
+        const grd = g.createLinearGradient(0, 0, w, h);
+        grd.addColorStop(0, '#641318'); grd.addColorStop(.5, '#84212a'); grd.addColorStop(1, '#5c1116');
+        g.fillStyle = grd;
+      } else g.fillStyle = mode === 'rm' ? 'rgb(0,138,0)' : '#555';
+      g.fillRect(0, 0, w, h);
+      // weft threads, each a little different, so the sheen breaks up like cloth and not like plastic
+      for (let y = 0; y < h; y += 2) {
+        const a = Math.random();
+        g.fillStyle = mode === 'color' ? `rgba(255,190,160,${(a * .07).toFixed(3)})` : mode === 'rm' ? `rgba(0,${a > .5 ? 96 : 176},0,.22)` : `rgba(255,255,255,${(a * .5).toFixed(3)})`;
+        g.fillRect(0, y, w, 1);
+      }
+      for (let x = 0; x < w; x += 3) {
+        g.fillStyle = mode === 'color' ? `rgba(40,0,6,${(Math.random() * .1).toFixed(3)})` : mode === 'rm' ? 'rgba(0,0,0,0)' : `rgba(0,0,0,${(Math.random() * .25).toFixed(3)})`;
+        g.fillRect(x, 0, 1, h);
+      }
+    };
+    const zari = { color: '#d9b266', rm: 'rgb(0,80,255)', bump: '#fff' };
+    const flapOne = mode => {
+      const w = Math.round(EW * k), h = Math.round(FD * k);
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = c.getContext('2d');
+      weave(g, w, h, mode);
+      // the V of the flap, drawn again a little further in for each line of the band
+      const W2 = EW / 2, len = Math.hypot(W2, FD);
+      const vee = (inset, width) => {
+        const dx = inset * len / FD, dy = inset * len / W2;
+        g.strokeStyle = zari[mode]; g.lineWidth = width * k; g.lineJoin = 'miter';
+        g.beginPath(); g.moveTo((-W2 + dx + W2) * k, 0); g.lineTo(W2 * k, (FD - dy) * k); g.lineTo((W2 - dx + W2) * k, 0); g.stroke();
+      };
+      vee(.085, .008); vee(.125, .034); vee(.165, .008);
+      return c;
+    };
+    const plainOne = mode => {
+      const c = Object.assign(document.createElement('canvas'), { width: 512, height: 512 });
+      weave(c.getContext('2d'), 512, 512, mode);
+      return c;
+    };
+    return {
+      flap: { color: flapOne('color'), rm: flapOne('rm'), bump: flapOne('bump') },
+      plain: { color: plainOne('color'), rm: plainOne('rm'), bump: plainOne('bump') }
+    };
   }
 
   // The seal's face: the couple's monogram if its file exists, otherwise B & A, raised in the wax.
@@ -406,9 +490,11 @@ async function start() {
     return { color: make('#a8322d', '#d9675e'), bump: make('#000', '#fff') };
   }
 
-  // The card: ivory paper with the same gold-leaf and hairline frames as the page card.
+  // The card: ivory paper with the same gold-leaf and hairline frames as the page card, and the page card's own
+  // print copied onto it: every word is drawn where the page has it, in the page's own type and colour, so the
+  // letter comes out of the envelope already printed and the page can take over without the text arriving late.
   function drawCard(cssW, cssH) {
-    const s = 2, w = Math.round(cssW * s), h = Math.round(cssH * s);
+    const s = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1))), w = Math.round(cssW * s), h = Math.round(cssH * s);
     const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
     const g = c.getContext('2d');
     g.fillStyle = COLOR.paper; g.fillRect(0, 0, w, h);
@@ -418,11 +504,92 @@ async function start() {
       g.moveTo(x0, y1 - br); g.lineTo(x0, y0 + r); g.arc(w / 2, y0 + r, r, Math.PI, 0); g.lineTo(x1, y1 - br);
       g.quadraticCurveTo(x1, y1, x1 - br, y1); g.lineTo(x0 + br, y1); g.quadraticCurveTo(x0, y1, x0, y1 - br); g.closePath();
     };
+    const LEAF = [[0, '#8a6a32'], [.35, '#d9bc7e'], [.5, '#f4e4bd'], [.65, '#c9a55f'], [1, '#8a6a32']];
     const leaf = g.createLinearGradient(0, 0, w, h * .6);
-    [[0, '#8a6a32'], [.35, '#d9bc7e'], [.5, '#f4e4bd'], [.65, '#c9a55f'], [1, '#8a6a32']].forEach(([o, col]) => leaf.addColorStop(o, col));
+    LEAF.forEach(([o, col]) => leaf.addColorStop(o, col));
     archPath(8.75 * s); g.strokeStyle = leaf; g.lineWidth = 1.5 * s; g.stroke();
     archPath(14.5 * s); g.strokeStyle = COLOR.line; g.lineWidth = 1 * s; g.stroke();
-    return c;
+    let printed = false;
+    try { printed = print(g, s); } catch (err) { console.warn('The letter is going out blank:', err); }
+    return { canvas: c, printed };
+  }
+
+  function print(g, s) {
+    const pr = portal.getBoundingClientRect();
+    if (!pr.width || !pr.height) return false;
+    const PX = x => (x - pr.left) * s, PY = y => (y - pr.top) * s;
+    let words = 0;
+
+    // hairlines (the rules either side of the date)
+    for (const el of portal.querySelectorAll('*')) {
+      const cs = getComputedStyle(el), bt = parseFloat(cs.borderTopWidth) || 0, bb = parseFloat(cs.borderBottomWidth) || 0;
+      if (!bt && !bb) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width) continue;
+      if (bt && cs.borderTopStyle !== 'none') { g.fillStyle = cs.borderTopColor; g.fillRect(PX(r.left), PY(r.top), r.width * s, bt * s); }
+      if (bb && cs.borderBottomStyle !== 'none') { g.fillStyle = cs.borderBottomColor; g.fillRect(PX(r.left), PY(r.bottom - bb), r.width * s, bb * s); }
+    }
+
+    // the monogram, in the same gold leaf as the page
+    const slot = portal.querySelector('.mono');
+    if (mono && slot && slot.getClientRects().length) {
+      const r = slot.getBoundingClientRect(), mw = Math.round(r.width * s), mh = Math.round(r.height * s);
+      if (mw && mh) {
+        const t = Object.assign(document.createElement('canvas'), { width: mw, height: mh }), tg = t.getContext('2d');
+        const f = Math.min(mw / mono.naturalWidth, mh / mono.naturalHeight), iw = mono.naturalWidth * f, ih = mono.naturalHeight * f;
+        tg.drawImage(mono, (mw - iw) / 2, (mh - ih) / 2, iw, ih);
+        tg.globalCompositeOperation = 'source-in';
+        const grd = tg.createLinearGradient(0, mh * .2, mw, mh * .8);
+        [[0, '#8a6a32'], [.35, '#d9bc7e'], [.5, '#f4e4bd'], [.65, '#c9a55f'], [1, '#8a6a32']].forEach(([o, col]) => grd.addColorStop(o, col));
+        tg.fillStyle = grd; tg.fillRect(0, 0, mw, mh);
+        g.drawImage(t, PX(r.left), PY(r.top));
+      }
+    }
+
+    // Vinayagar at the head of the card: the family's mark, in the same gold leaf as on the page
+    const vg = portal.querySelector('.vinayagar');
+    if (vgImg && vg && vg.getClientRects().length) {
+      const r = vg.getBoundingClientRect(), vw = Math.round(r.width * s), vh = Math.round(r.height * s);
+      if (vw && vh) {
+        const t = Object.assign(document.createElement('canvas'), { width: vw, height: vh }), tg = t.getContext('2d');
+        const f = Math.min(vw / vgImg.naturalWidth, vh / vgImg.naturalHeight), iw = vgImg.naturalWidth * f, ih = vgImg.naturalHeight * f;
+        tg.drawImage(vgImg, (vw - iw) / 2, (vh - ih) / 2, iw, ih);
+        tg.globalCompositeOperation = 'source-in';
+        const grd = tg.createLinearGradient(0, vh * .2, vw, vh * .8);
+        [[0, '#8a6a32'], [.35, '#d9bc7e'], [.5, '#f4e4bd'], [.65, '#c9a55f'], [1, '#8a6a32']].forEach(([o, col]) => grd.addColorStop(o, col));
+        tg.fillStyle = grd; tg.fillRect(0, 0, vw, vh);
+        g.drawImage(t, PX(r.left), PY(r.top));
+      }
+    }
+
+    // the words: each one measured on the page and set in the same place
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    const walker = document.createTreeWalker(portal, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n; (n = walker.nextNode());) {
+      const el = n.parentElement;
+      if (!n.data.trim() || !el.getClientRects().length) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden') continue;
+      g.font = `${cs.fontStyle} ${cs.fontWeight} ${parseFloat(cs.fontSize) * s}px ${cs.fontFamily}`;
+      g.fillStyle = cs.color;
+      if ('letterSpacing' in g) g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : `${parseFloat(cs.letterSpacing) * s}px`;
+      const upper = cs.textTransform === 'uppercase';
+      const re = /\S+/g;
+      for (let m; (m = re.exec(n.data));) {
+        range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
+        const r = range.getClientRects()[0];
+        if (!r || !r.width) continue;
+        const word = upper ? m[0].toUpperCase() : m[0];
+        const met = g.measureText(word);
+        const asc = met.fontBoundingBoxAscent ?? met.actualBoundingBoxAscent, desc = met.fontBoundingBoxDescent ?? met.actualBoundingBoxDescent;
+        // the measured box is the type's own ascent + descent; the baseline sits between them
+        g.fillText(word, PX(r.left), PY(r.top) + (r.height * s - (asc + desc)) / 2 + asc);
+        words++;
+      }
+    }
+    if ('letterSpacing' in g) g.letterSpacing = '0px';
+    return words > 0;
   }
 
   function radial(size, inner, outer) {

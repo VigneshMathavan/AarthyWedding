@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Personal invitation links | Bharanidharan &amp; Aarthy</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<link rel="stylesheet" href="style.css?v=80">
+<!-- A small tool for the family, not part of the invitation itself.
+     Type one guest per line; each gets a link that greets them by name on the opening screen.
+     The name sits after the # in the link, so it stays in the guest's browser and is never sent to the server. -->
+<style>
+body{background:var(--ivory)}
+.tool{max-width:680px;margin:0 auto;padding:48px 22px 80px}
+.tool h1{font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(30px,7vw,42px);line-height:1.15;color:var(--ink)}
+.tool .how{font-size:16.5px;line-height:1.65;color:var(--muted);margin-top:12px;max-width:52ch}
+.tool label{display:block;font-size:14px;font-weight:500;letter-spacing:.04em;color:var(--gold-text);margin-top:30px}
+.tool textarea{display:block;width:100%;min-height:170px;margin-top:8px;padding:14px 16px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font:inherit;font-size:17px;line-height:1.6;color:var(--ink);resize:vertical}
+.tool textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:14px;padding:0 22px;border-radius:4px;border:1px solid var(--night);background:var(--night);color:var(--champagne);font-family:var(--sans);font-size:15px;font-weight:500}
+.go:hover{background:var(--night-deep)}
+.state{min-height:1.6em;margin-top:22px;font-size:15.5px;color:var(--muted)}
+.list{display:grid;gap:12px;margin-top:8px}
+.row{padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.row b{display:block;font-family:var(--serif);font-weight:400;font-size:21px;line-height:1.3;color:var(--night)}
+.row code{display:block;margin-top:6px;font-family:var(--sans);font-size:14px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.row .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.row .cal{margin-top:0}
+.back{display:inline-flex;align-items:center;min-height:44px;margin-top:34px;font-size:15px;color:var(--night);text-underline-offset:5px}
+</style>
+</head>
+<body>
+<main class="tool">
+  <h1>Personal invitation links</h1>
+  <p class="how">Write one guest or family on each line. Each one gets a link that opens the invitation with their name on the first screen, for example "Dear Mr and Mrs Kumar,".</p>
+  <label for="names">Guests, one per line</label>
+  <textarea id="names" spellcheck="false" autocomplete="off"></textarea>
+  <button class="go" id="make" type="button">Make the links</button>
+  <p class="state" id="state" role="status">No links yet. Add names above and press the button.</p>
+  <div class="list" id="list"></div>
+  <a class="back" href="./">Open the invitation</a>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const base = new URL('./', location.href).href;
+  const clean = n => n.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const linkFor = name => base + '#to=' + encodeURIComponent(name).replace(/%20/g, '+');
+
+  $('#make').addEventListener('click', () => {
+    const names = [...new Set($('#names').value.split('\n').map(clean).filter(Boolean))];
+    const list = $('#list'), state = $('#state');
+    list.replaceChildren();
+    if (!names.length) { state.textContent = 'There are no names yet. Write at least one above.'; $('#names').focus(); return; }
+    for (const name of names) {
+      const url = linkFor(name);
+      const row = document.createElement('div'); row.className = 'row';
+      const title = document.createElement('b'); title.textContent = name;
+      const code = document.createElement('code'); code.textContent = url;
+      const acts = document.createElement('div'); acts.className = 'acts';
+      const copy = Object.assign(document.createElement('button'), { type: 'button', className: 'cal', textContent: 'Copy link' });
+      copy.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(url); state.textContent = `Copied the link for ${name}.`; }
+        catch { state.textContent = 'Copying is blocked in this browser. Press and hold the link to copy it.'; }
+      });
+      const text = `Dear ${name}, with joy we invite you to the wedding of Bharanidharan & Aarthy. Your invitation: ${url}`;
+      const wa = Object.assign(document.createElement('a'), { className: 'cal', textContent: 'Send on WhatsApp', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(text) });
+      const open = Object.assign(document.createElement('a'), { className: 'cal', textContent: 'Preview', target: '_blank', rel: 'noopener', href: url });
+      acts.append(copy, wa, open);
+      row.append(title, code, acts);
+      list.append(row);
+    }
+    state.textContent = names.length === 1 ? '1 link is ready.' : `${names.length} links are ready.`;
+  });
+})();
+</script>
+</body>
+</html>
